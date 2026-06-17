@@ -22,7 +22,7 @@ jobs:
       - name: Verify the bundle runs relocated
         run: |
           tar -C /tmp -xzf dist/ngspice-linux-aarch64.tar.gz
-          /tmp/ngspice/bin/ngspice -v | head -2
+          /tmp/ngspice/bin/ngspice -v | sed -n "1,2p"
       - uses: actions/upload-artifact@v4
         with:
           name: linux-aarch64
@@ -42,7 +42,7 @@ jobs:
               apt-get install -y --no-install-recommends ngspice patchelf
               bash scripts/bundle.sh linux-armv7 dist
               tar -C /tmp -xzf dist/ngspice-linux-armv7.tar.gz
-              /tmp/ngspice/bin/ngspice -v | head -2
+              /tmp/ngspice/bin/ngspice -v | sed -n "1,2p"
             '
       - uses: actions/upload-artifact@v4
         with:

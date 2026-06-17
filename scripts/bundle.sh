@@ -43,5 +43,6 @@ tar -C "$(dirname "$STAGE")" -czf "$TARBALL" ngspice
 ( cd "$OUT" && sha256sum "ngspice-${PLATFORM}.tar.gz" > "ngspice-${PLATFORM}.tar.gz.sha256" )
 
 echo "=== built $TARBALL ==="
-tar -tzf "$TARBALL" | head -20
+# sed (not head) reads all input, so tar never hits SIGPIPE under pipefail.
+tar -tzf "$TARBALL" | sed -n '1,20p'
 cat "$OUT/ngspice-${PLATFORM}.tar.gz.sha256"
