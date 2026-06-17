@@ -1,0 +1,72 @@
+name: build-ngspice
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  arm64:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install ngspice + packaging tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ngspice patchelf
+      - name: Bundle
+        run: bash scripts/bundle.sh linux-aarch64 dist
+      - name: Verify the bundle runs relocated
+        run: |
+          tar -C /tmp -xzf dist/ngspice-linux-aarch64.tar.gz
+          /tmp/ngspice/bin/ngspice -v | head -2
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-aarch64
+          path: dist/*
+
+  armv7:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-qemu-action@v3
+      - name: Build + verify bundle in an arm/v7 container
+        run: |
+          docker run --rm --platform linux/arm/v7 -v "$PWD:/work" -w /work \
+            debian:bookworm bash -c '
+              set -e
+              apt-get update
+              apt-get install -y --no-install-recommends ngspice patchelf
+              bash scripts/bundle.sh linux-armv7 dist
+              tar -C /tmp -xzf dist/ngspice-linux-armv7.tar.gz
+              /tmp/ngspice/bin/ngspice -v | head -2
+            '
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-armv7
+          path: dist/*
+
+  release:
+    needs: [arm64, armv7]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish/refresh the latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -R dist
+          TAG="bundles"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" \
+              --latest -t "ngspice ARM bundles" \
+              -n "Relocatable ngspice bundles for linux-aarch64 and linux-armv7."
+          fi
